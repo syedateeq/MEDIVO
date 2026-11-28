@@ -57,6 +57,9 @@ public class DoseRecord {
     @Column(name = "attempt_count")
     private Integer attemptCount = 0;
 
+    @Column(name = "last_reminded_at")
+    private LocalDateTime lastRemindedAt;
+
     @Column(length = 255)
     private String notes;
 
@@ -90,6 +93,7 @@ public class DoseRecord {
     public LocalDateTime getSnoozeUntil() { return snoozeUntil; }
     public Integer getSnoozeCount() { return snoozeCount; }
     public Integer getAttemptCount() { return attemptCount; }
+    public LocalDateTime getLastRemindedAt() { return lastRemindedAt; }
     public String getNotes() { return notes; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
@@ -105,5 +109,6 @@ public class DoseRecord {
     public void setSnoozeUntil(LocalDateTime snoozeUntil) { this.snoozeUntil = snoozeUntil; }
     public void setSnoozeCount(Integer snoozeCount) { this.snoozeCount = snoozeCount; }
     public void setAttemptCount(Integer attemptCount) { this.attemptCount = attemptCount; }
+    public void setLastRemindedAt(LocalDateTime lastRemindedAt) { this.lastRemindedAt = lastRemindedAt; }
     public void setNotes(String notes) { this.notes = notes; }
 }

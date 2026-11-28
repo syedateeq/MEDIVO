@@ -24,6 +24,8 @@ public class UpdateReminderPreferenceRequest {
 
     private Boolean voiceEnabled;
 
+    private Boolean handsFreeModeEnabled;
+
     public ReminderMode getReminderMode() { return reminderMode; }
     public void setReminderMode(ReminderMode reminderMode) { this.reminderMode = reminderMode; }
 
@@ -41,4 +43,7 @@ public class UpdateReminderPreferenceRequest {
 
     public Boolean getVoiceEnabled() { return voiceEnabled; }
     public void setVoiceEnabled(Boolean voiceEnabled) { this.voiceEnabled = voiceEnabled; }
+
+    public Boolean getHandsFreeModeEnabled() { return handsFreeModeEnabled; }
+    public void setHandsFreeModeEnabled(Boolean handsFreeModeEnabled) { this.handsFreeModeEnabled = handsFreeModeEnabled; }
 }

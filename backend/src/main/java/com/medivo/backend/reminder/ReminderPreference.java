@@ -40,6 +40,9 @@ public class ReminderPreference {
     @Column(name = "voice_enabled", nullable = false)
     private Boolean voiceEnabled = false;
 
+    @Column(name = "hands_free_mode")
+    private Boolean handsFreeModeEnabled = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -67,6 +70,7 @@ public class ReminderPreference {
     public Integer getSnoozeIntervalMinutes() { return snoozeIntervalMinutes; }
     public Integer getResponseWindowMinutes() { return responseWindowMinutes; }
     public Boolean getVoiceEnabled() { return voiceEnabled; }
+    public Boolean getHandsFreeModeEnabled() { return handsFreeModeEnabled; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 
@@ -78,4 +82,5 @@ public class ReminderPreference {
     public void setSnoozeIntervalMinutes(Integer snoozeIntervalMinutes) { this.snoozeIntervalMinutes = snoozeIntervalMinutes; }
     public void setResponseWindowMinutes(Integer responseWindowMinutes) { this.responseWindowMinutes = responseWindowMinutes; }
     public void setVoiceEnabled(Boolean voiceEnabled) { this.voiceEnabled = voiceEnabled; }
+    public void setHandsFreeModeEnabled(Boolean handsFreeModeEnabled) { this.handsFreeModeEnabled = handsFreeModeEnabled; }
 }

@@ -64,6 +64,9 @@ public class ReminderService {
         if (request.getVoiceEnabled() != null) {
             pref.setVoiceEnabled(request.getVoiceEnabled());
         }
+        if (request.getHandsFreeModeEnabled() != null) {
+            pref.setHandsFreeModeEnabled(request.getHandsFreeModeEnabled());
+        }
 
         pref = preferenceRepository.save(pref);
         return mapToResponse(pref);
@@ -78,6 +81,7 @@ public class ReminderService {
         pref.setSnoozeIntervalMinutes(10);
         pref.setResponseWindowMinutes(120);
         pref.setVoiceEnabled(false);
+        pref.setHandsFreeModeEnabled(false);
         return preferenceRepository.save(pref);
     }
 
@@ -91,6 +95,7 @@ public class ReminderService {
                 pref.getSnoozeIntervalMinutes(),
                 pref.getResponseWindowMinutes(),
                 pref.getVoiceEnabled(),
+                Boolean.TRUE.equals(pref.getHandsFreeModeEnabled()),
                 pref.getUpdatedAt()
         );
     }

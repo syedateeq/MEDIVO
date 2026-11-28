@@ -45,4 +45,15 @@ public interface DoseRepository extends JpaRepository<DoseRecord, Long> {
     List<DoseRecord> findByPatientAndStatusFetched(
             @Param("patientId") Long patientId,
             @Param("status") DoseStatus status);
+
+    @Query("""
+        SELECT d FROM DoseRecord d
+        JOIN FETCH d.medicine m
+        JOIN FETCH d.patient p
+        JOIN FETCH d.schedule s
+        WHERE d.status IN :statuses
+          AND m.isActive = true
+          AND p.isActive = true
+    """)
+    List<DoseRecord> findByStatusInWithDetails(@Param("statuses") List<DoseStatus> statuses);
 }

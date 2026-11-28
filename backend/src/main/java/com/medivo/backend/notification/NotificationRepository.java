@@ -13,4 +13,7 @@ public interface NotificationRepository extends JpaRepository<NotificationLog, L
     List<NotificationLog> findByUserIdAndIsReadFalseOrderByCreatedAtDesc(Long userId);
 
     long countByUserIdAndIsReadFalse(Long userId);
+
+    boolean existsByUserIdAndNotificationTypeAndReferenceId(
+            Long userId, NotificationType notificationType, Long referenceId);
 }

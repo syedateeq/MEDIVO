@@ -30,6 +30,9 @@ public class User {
     @Column(name = "preferred_language", length = 10)
     private String preferredLanguage = "en";
 
+    @Column(name = "timezone", length = 50)
+    private String timezone = "Asia/Kolkata";
+
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 
@@ -57,6 +60,7 @@ public class User {
     public String getFullName() { return fullName; }
     public Role getRole() { return role; }
     public String getPreferredLanguage() { return preferredLanguage; }
+    public String getTimezone() { return timezone != null && !timezone.isBlank() ? timezone : "Asia/Kolkata"; }
     public Boolean getIsActive() { return isActive; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
@@ -66,5 +70,6 @@ public class User {
     public void setFullName(String fullName) { this.fullName = fullName; }
     public void setRole(Role role) { this.role = role; }
     public void setPreferredLanguage(String preferredLanguage) { this.preferredLanguage = preferredLanguage; }
+    public void setTimezone(String timezone) { this.timezone = timezone; }
     public void setIsActive(Boolean isActive) { this.isActive = isActive; }
 }

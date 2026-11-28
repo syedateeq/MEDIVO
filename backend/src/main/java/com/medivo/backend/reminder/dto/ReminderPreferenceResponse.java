@@ -13,6 +13,7 @@ public class ReminderPreferenceResponse {
     private Integer snoozeIntervalMinutes;
     private Integer responseWindowMinutes;
     private Boolean voiceEnabled;
+    private Boolean handsFreeModeEnabled;
     private LocalDateTime updatedAt;
 
     public ReminderPreferenceResponse() {}
@@ -20,7 +21,8 @@ public class ReminderPreferenceResponse {
     public ReminderPreferenceResponse(Long id, Long patientId, ReminderMode reminderMode,
                                        String preferredLanguage, Integer maxSnoozeCount,
                                        Integer snoozeIntervalMinutes, Integer responseWindowMinutes,
-                                       Boolean voiceEnabled, LocalDateTime updatedAt) {
+                                       Boolean voiceEnabled, Boolean handsFreeModeEnabled,
+                                       LocalDateTime updatedAt) {
         this.id = id;
         this.patientId = patientId;
         this.reminderMode = reminderMode;
@@ -29,6 +31,7 @@ public class ReminderPreferenceResponse {
         this.snoozeIntervalMinutes = snoozeIntervalMinutes;
         this.responseWindowMinutes = responseWindowMinutes;
         this.voiceEnabled = voiceEnabled;
+        this.handsFreeModeEnabled = handsFreeModeEnabled;
         this.updatedAt = updatedAt;
     }
 
@@ -40,5 +43,6 @@ public class ReminderPreferenceResponse {
     public Integer getSnoozeIntervalMinutes() { return snoozeIntervalMinutes; }
     public Integer getResponseWindowMinutes() { return responseWindowMinutes; }
     public Boolean getVoiceEnabled() { return voiceEnabled; }
+    public Boolean getHandsFreeModeEnabled() { return handsFreeModeEnabled; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

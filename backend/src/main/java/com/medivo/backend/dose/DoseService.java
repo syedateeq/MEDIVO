@@ -11,12 +11,14 @@ import com.medivo.backend.schedule.ScheduleType;
 import com.medivo.backend.stock.StockService;
 import com.medivo.backend.user.Role;
 import com.medivo.backend.user.User;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.TextStyle;
 import java.util.*;
 
@@ -24,21 +26,35 @@ import java.util.*;
 public class DoseService {
 
     private static final int MAX_SNOOZE_MINUTES = 60;
-    private static final int DEFAULT_SNOOZE_MINUTES = 10;
+    private static final int DEFAULT_SNOOZE_MINUTES = 5;
 
     private final DoseRepository doseRepository;
     private final ScheduleRepository scheduleRepository;
     private final PatientCaregiverRepository linkRepository;
     private final StockService stockService;
+    private final String defaultTimezone;
 
     public DoseService(DoseRepository doseRepository,
                        ScheduleRepository scheduleRepository,
                        PatientCaregiverRepository linkRepository,
-                       StockService stockService) {
+                       StockService stockService,
+                       @Value("${medivo.timezone:Asia/Kolkata}") String defaultTimezone) {
         this.doseRepository = doseRepository;
         this.scheduleRepository = scheduleRepository;
         this.linkRepository = linkRepository;
         this.stockService = stockService;
+        this.defaultTimezone = defaultTimezone;
+    }
+
+    public ZoneId resolveZone(User user) {
+        String tz = (user != null && user.getTimezone() != null && !user.getTimezone().isBlank())
+                ? user.getTimezone()
+                : defaultTimezone;
+        try {
+            return ZoneId.of(tz);
+        } catch (Exception e) {
+            return ZoneId.of("Asia/Kolkata");
+        }
     }
 
     @Transactional
@@ -96,7 +112,7 @@ public class DoseService {
             throw new IllegalArgumentException("Only patients can view their today's doses directly. Caregivers should use patient-specific endpoints.");
         }
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(resolveZone(caller));
         LocalDateTime start = today.atStartOfDay();
         LocalDateTime end = today.atTime(23, 59, 59);
 
@@ -141,7 +157,7 @@ public class DoseService {
         }
 
         dose.setStatus(DoseStatus.TAKEN_CONFIRMED);
-        dose.setActionTime(LocalDateTime.now());
+        dose.setActionTime(LocalDateTime.now(resolveZone(dose.getPatient())));
         dose.setActionBy(caller);
         if (request.getNotes() != null) {
             dose.setNotes(request.getNotes());
@@ -174,10 +190,11 @@ public class DoseService {
                 ? Math.min(request.getSnoozeDurationMinutes(), MAX_SNOOZE_MINUTES)
                 : DEFAULT_SNOOZE_MINUTES;
 
+        LocalDateTime now = LocalDateTime.now(resolveZone(dose.getPatient()));
         dose.setStatus(DoseStatus.SNOOZED);
-        dose.setSnoozeUntil(LocalDateTime.now().plusMinutes(minutes));
+        dose.setSnoozeUntil(now.plusMinutes(minutes));
         dose.setSnoozeCount(dose.getSnoozeCount() + 1);
-        dose.setActionTime(LocalDateTime.now());
+        dose.setActionTime(now);
         dose.setActionBy(caller);
 
         return mapToResponse(doseRepository.save(dose));
@@ -193,7 +210,7 @@ public class DoseService {
         }
 
         dose.setStatus(DoseStatus.NOT_TAKEN_DECLARED);
-        dose.setActionTime(LocalDateTime.now());
+        dose.setActionTime(LocalDateTime.now(resolveZone(dose.getPatient())));
         dose.setActionBy(caller);
         if (request.getNotes() != null) {
             dose.setNotes(request.getNotes());
@@ -219,7 +236,7 @@ public class DoseService {
         }
 
         dose.setStatus(DoseStatus.SKIPPED_BY_CAREGIVER);
-        dose.setActionTime(LocalDateTime.now());
+        dose.setActionTime(LocalDateTime.now(resolveZone(dose.getPatient())));
         dose.setActionBy(caller);
         if (request.getNotes() != null) {
             dose.setNotes(request.getNotes());
@@ -240,7 +257,7 @@ public class DoseService {
                 .map(link -> link.getPatient().getId())
                 .toList();
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(resolveZone(caregiver));
         LocalDateTime start = today.atStartOfDay();
         LocalDateTime end = today.atTime(23, 59, 59);
 
