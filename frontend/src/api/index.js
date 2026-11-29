@@ -1,34 +1,65 @@
+// import axios from 'axios';
+
+// /**
+//  * Determine the API base URL:
+//  * - On real Android devices (Capacitor native), checks localStorage('medivo_server_url')
+//  *   first (configurable in Settings), otherwise defaults to the computer's LAN IP.
+//  * - In browser dev mode, uses localhost.
+//  */
+// export const DEFAULT_NATIVE_SERVER_URL = 'http://192.168.29.203:8080';
+// const SERVER_URL_KEY = 'medivo_server_url';
+
+// export function getServerUrl() {
+//   if (window.Capacitor?.isNativePlatform()) {
+//     const saved = localStorage.getItem(SERVER_URL_KEY);
+//     if (saved && saved.trim()) {
+//       return saved.trim().replace(/\/+$/, '');
+//     }
+//     return DEFAULT_NATIVE_SERVER_URL;
+//   }
+//   return 'http://localhost:8080';
+// }
+
+// export function setServerUrl(url) {
+//   const clean = (url || '').trim().replace(/\/+$/, '');
+//   if (clean) {
+//     localStorage.setItem(SERVER_URL_KEY, clean);
+//   } else {
+//     localStorage.removeItem(SERVER_URL_KEY);
+//   }
+//   api.defaults.baseURL = `${getServerUrl()}/api`;
+// }
+
 import axios from 'axios';
 
-/**
- * Determine the API base URL:
- * - On real Android devices (Capacitor native), checks localStorage('medivo_server_url')
- *   first (configurable in Settings), otherwise defaults to the computer's LAN IP.
- * - In browser dev mode, uses localhost.
- */
-export const DEFAULT_NATIVE_SERVER_URL = 'http://192.168.29.203:8080';
+export const DEFAULT_NATIVE_SERVER_URL =
+  'https://medivo-kgvp.onrender.com';
+
 const SERVER_URL_KEY = 'medivo_server_url';
 
 export function getServerUrl() {
-  if (window.Capacitor?.isNativePlatform()) {
-    const saved = localStorage.getItem(SERVER_URL_KEY);
-    if (saved && saved.trim()) {
-      return saved.trim().replace(/\/+$/, '');
-    }
-    return DEFAULT_NATIVE_SERVER_URL;
+  const saved = localStorage.getItem(SERVER_URL_KEY);
+
+  if (saved && saved.trim()) {
+    return saved.trim().replace(/\/+$/, '');
   }
-  return 'http://localhost:8080';
+
+  return import.meta.env.VITE_API_BASE_URL ||
+    'https://medivo-kgvp.onrender.com';
 }
 
 export function setServerUrl(url) {
   const clean = (url || '').trim().replace(/\/+$/, '');
+
   if (clean) {
     localStorage.setItem(SERVER_URL_KEY, clean);
   } else {
     localStorage.removeItem(SERVER_URL_KEY);
   }
+
   api.defaults.baseURL = `${getServerUrl()}/api`;
 }
+
 
 const api = axios.create({
   baseURL: `${getServerUrl()}/api`,
