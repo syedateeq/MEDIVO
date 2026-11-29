@@ -1,0 +1,246 @@
+/**
+ * Capacitor Native Notifications for MEDIVO
+ *
+ * Uses @capacitor/local-notifications for immediate and scheduled background
+ * reminders on Android (using Android AlarmManager so reminders still fire
+ * when the app is in the background or closed).
+ * Falls back to browser Notification API when running in a web browser.
+ */
+
+let LocalNotifications = null;
+
+async function getPlugin() {
+  if (LocalNotifications) return LocalNotifications;
+  try {
+    const mod = await import('@capacitor/local-notifications');
+    LocalNotifications = mod.LocalNotifications;
+    return LocalNotifications;
+  } catch {
+    return null;
+  }
+}
+
+export function isNativePlatform() {
+  return Boolean(window.Capacitor?.isNativePlatform());
+}
+
+/**
+ * Request notification permissions on Android 13+ (POST_NOTIFICATIONS).
+ * Returns 'granted' | 'denied' | 'unsupported'.
+ */
+export async function requestNativeNotificationPermission() {
+  if (!isNativePlatform()) return 'unsupported';
+  const plugin = await getPlugin();
+  if (!plugin) return 'unsupported';
+
+  try {
+    let perm = await plugin.checkPermissions();
+    if (perm.display === 'granted') return 'granted';
+    perm = await plugin.requestPermissions();
+    return perm.display === 'granted' ? 'granted' : 'denied';
+  } catch {
+    return 'denied';
+  }
+}
+
+export async function getNativeNotificationPermission() {
+  if (!isNativePlatform()) return 'unsupported';
+  const plugin = await getPlugin();
+  if (!plugin) return 'unsupported';
+  try {
+    const perm = await plugin.checkPermissions();
+    return perm.display || 'prompt';
+  } catch {
+    return 'denied';
+  }
+}
+
+/**
+ * Show an immediate native notification on Android.
+ */
+export async function showNativeNotification({ id, title, body, doseId, notificationId }) {
+  if (!isNativePlatform()) return false;
+  const plugin = await getPlugin();
+  if (!plugin) return false;
+
+  try {
+    const safeId = Math.abs(Number(id) || Math.floor(Math.random() * 90000)) % 2147483647;
+    await plugin.schedule({
+      notifications: [{
+        id: safeId,
+        title: title || 'MEDIVO',
+        body: body || '',
+        schedule: { at: new Date(Date.now() + 200), allowWhileIdle: true },
+        sound: 'default',
+        channelId: 'medivo-reminders',
+        extra: {
+          doseId: doseId ? String(doseId) : null,
+          notificationId: notificationId ? String(notificationId) : null,
+        },
+        actionTypeId: doseId ? 'DOSE_ACTIONS' : undefined,
+      }],
+    });
+    return true;
+  } catch (err) {
+    console.warn('Native notification failed:', err);
+    return false;
+  }
+}
+
+// Capacitor Weekday enum: Sunday=1, Monday=2, Tuesday=3, Wednesday=4, Thursday=5, Friday=6, Saturday=7
+const DAY_TO_CAPACITOR_WEEKDAY = {
+  SUN: 1,
+  MON: 2,
+  TUE: 3,
+  WED: 4,
+  THU: 5,
+  FRI: 6,
+  SAT: 7,
+};
+
+const LOCALIZED_REMINDER_TITLE = {
+  en: (name) => `Medicine Reminder: ${name}`,
+  hi: (name) => `दवा का समय: ${name}`,
+  te: (name) => `మందు సమయం: ${name}`,
+};
+
+const LOCALIZED_REMINDER_BODY = {
+  en: (name, dosage) => `Time to take ${name}${dosage ? ` (${dosage})` : ''}.`,
+  hi: (name, dosage) => `${name}${dosage ? ` (${dosage})` : ''} लेने का समय हो गया है।`,
+  te: (name, dosage) => `${name}${dosage ? ` (${dosage})` : ''} వేసుకునే సమయం అయింది.`,
+};
+
+/**
+ * Sync active medicine schedules to Android's native AlarmManager via
+ * @capacitor/local-notifications so reminders fire even when the app is
+ * closed or in the background.
+ * Uses IDs >= 100000 for schedule-based alarms so they don't collide with
+ * server notification IDs.
+ */
+export async function syncNativeScheduledReminders(schedules = [], language = 'en') {
+  if (!isNativePlatform()) return;
+  const plugin = await getPlugin();
+  if (!plugin) return;
+
+  try {
+    const perm = await plugin.checkPermissions();
+    if (perm.display !== 'granted') return;
+
+    const pending = await plugin.getPending();
+    const oldIds = (pending?.notifications || [])
+      .filter((n) => n.id >= 100000)
+      .map((n) => ({ id: n.id }));
+    if (oldIds.length > 0) {
+      await plugin.cancel({ notifications: oldIds });
+    }
+
+    const toSchedule = [];
+    const titleFn = LOCALIZED_REMINDER_TITLE[language] || LOCALIZED_REMINDER_TITLE.en;
+    const bodyFn = LOCALIZED_REMINDER_BODY[language] || LOCALIZED_REMINDER_BODY.en;
+
+    for (const s of schedules) {
+      if (!s.isActive || !s.timeOfDay) continue;
+      const [hh, mm] = String(s.timeOfDay).split(':').map(Number);
+      if (Number.isNaN(hh) || Number.isNaN(mm)) continue;
+
+      const medName = s.medicineName || 'Medicine';
+      const dosage = s.medicineDosage || '';
+      const baseId = 100000 + (Number(s.id) * 10);
+
+      if (s.scheduleType === 'SPECIFIC_DAYS' && s.daysOfWeek) {
+        const days = s.daysOfWeek.split(',').map((d) => d.trim().toUpperCase()).filter(Boolean);
+        days.forEach((day, idx) => {
+          const weekday = DAY_TO_CAPACITOR_WEEKDAY[day];
+          if (weekday) {
+            toSchedule.push({
+              id: baseId + idx,
+              title: titleFn(medName),
+              body: bodyFn(medName, dosage),
+              schedule: {
+                on: { weekday, hour: hh, minute: mm },
+                repeats: true,
+                allowWhileIdle: true,
+              },
+              sound: 'default',
+              channelId: 'medivo-reminders',
+              extra: { scheduleId: String(s.id), medicineId: String(s.medicineId) },
+            });
+          }
+        });
+      } else {
+        toSchedule.push({
+          id: baseId,
+          title: titleFn(medName),
+          body: bodyFn(medName, dosage),
+          schedule: {
+            on: { hour: hh, minute: mm },
+            repeats: true,
+            allowWhileIdle: true,
+          },
+          sound: 'default',
+          channelId: 'medivo-reminders',
+          extra: { scheduleId: String(s.id), medicineId: String(s.medicineId) },
+        });
+      }
+    }
+
+    if (toSchedule.length > 0) {
+      await plugin.schedule({ notifications: toSchedule });
+    }
+  } catch (err) {
+    console.warn('Failed to sync native scheduled reminders:', err);
+  }
+}
+
+/**
+ * Register notification channel, action types (Taken / Snooze), and listeners.
+ * Call once at app startup.
+ */
+export async function registerNativeNotificationActions(onAction) {
+  if (!isNativePlatform()) return;
+  const plugin = await getPlugin();
+  if (!plugin) return;
+
+  try {
+    await plugin.createChannel({
+      id: 'medivo-reminders',
+      name: 'Medicine Reminders',
+      description: 'Reminders to take your medicines',
+      importance: 5,
+      visibility: 1,
+      sound: 'default',
+      vibration: true,
+    });
+  } catch {
+    // ignore
+  }
+
+  try {
+    await plugin.registerActionTypes({
+      types: [{
+        id: 'DOSE_ACTIONS',
+        actions: [
+          { id: 'taken', title: '✅ Taken', foreground: true },
+          { id: 'snooze', title: '⏰ Snooze', foreground: true },
+        ],
+      }],
+    });
+  } catch {
+    // ignore
+  }
+
+  plugin.addListener('localNotificationActionPerformed', (notification) => {
+    const actionId = notification.actionId;
+    const extra = notification.notification?.extra || {};
+    const doseId = extra.doseId ? Number(extra.doseId) : null;
+    const notifId = extra.notificationId ? Number(extra.notificationId) : null;
+
+    if (actionId === 'taken' && doseId) {
+      onAction?.('taken', doseId, notifId);
+    } else if (actionId === 'snooze' && doseId) {
+      onAction?.('snooze', doseId, notifId);
+    } else if (doseId) {
+      onAction?.('open', doseId, notifId);
+    }
+  });
+}

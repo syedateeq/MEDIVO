@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getServerUrl, setServerUrl } from '../api';
+import { isNativePlatform } from '../utils/nativeNotifications';
 
 export default function LoginPage() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [serverInput, setServerInput] = useState(getServerUrl());
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -75,6 +79,40 @@ export default function LoginPage() {
           <p style={{ textAlign: 'center', marginTop: 20, fontSize: 14, color: '#666' }}>
             Don't have an account? <Link to="/register" style={{ color: '#1a73e8', fontWeight: 600 }}>Register here</Link>
           </p>
+
+          {isNativePlatform() && (
+            <div style={{ marginTop: 14, textAlign: 'center' }}>
+              <button
+                type="button"
+                onClick={() => setShowServerConfig((s) => !s)}
+                style={{ background: 'none', border: 'none', color: '#666', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}
+              >
+                {showServerConfig ? 'Hide Server URL' : `Backend: ${getServerUrl()}`}
+              </button>
+              {showServerConfig && (
+                <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
+                  <input
+                    className="form-input"
+                    value={serverInput}
+                    onChange={(e) => setServerInput(e.target.value)}
+                    placeholder="http://192.168.x.x:8080"
+                    style={{ fontSize: 13, padding: '8px 10px' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    style={{ width: 'auto' }}
+                    onClick={() => {
+                      setServerUrl(serverInput);
+                      setShowServerConfig(false);
+                    }}
+                  >
+                    Save
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

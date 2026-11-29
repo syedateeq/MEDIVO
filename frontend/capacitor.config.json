@@ -1,0 +1,21 @@
+{
+  "appId": "com.medivo.app",
+  "appName": "MEDIVO",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": ["*"]
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_medivo",
+      "iconColor": "#1a73e8",
+      "sound": "default"
+    },
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 1000,
+      "backgroundColor": "#1a73e8"
+    }
+  }
+}

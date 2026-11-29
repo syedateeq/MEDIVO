@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { doseAPI, caregiverAPI } from '../api';
+import { formatTime24 } from '../utils/time';
 
 export default function CaregiverDashboard() {
   const { user } = useAuth();
@@ -90,7 +91,7 @@ export default function CaregiverDashboard() {
                     <div className="card-title">{dose.medicineName}</div>
                     <p style={{ fontSize: 14, color: '#666' }}>{dose.dosage}</p>
                     <p style={{ fontSize: 13, color: '#999' }}>
-                      {new Date(dose.scheduledTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatTime24(dose.scheduledTime)}
                     </p>
                   </div>
                   <span className={`badge ${getStatusBadge(dose.status)}`}>{dose.status.replace(/_/g, ' ')}</span>

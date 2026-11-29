@@ -1,10 +1,39 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8080/api';
+/**
+ * Determine the API base URL:
+ * - On real Android devices (Capacitor native), checks localStorage('medivo_server_url')
+ *   first (configurable in Settings), otherwise defaults to the computer's LAN IP.
+ * - In browser dev mode, uses localhost.
+ */
+export const DEFAULT_NATIVE_SERVER_URL = 'http://192.168.29.203:8080';
+const SERVER_URL_KEY = 'medivo_server_url';
+
+export function getServerUrl() {
+  if (window.Capacitor?.isNativePlatform()) {
+    const saved = localStorage.getItem(SERVER_URL_KEY);
+    if (saved && saved.trim()) {
+      return saved.trim().replace(/\/+$/, '');
+    }
+    return DEFAULT_NATIVE_SERVER_URL;
+  }
+  return 'http://localhost:8080';
+}
+
+export function setServerUrl(url) {
+  const clean = (url || '').trim().replace(/\/+$/, '');
+  if (clean) {
+    localStorage.setItem(SERVER_URL_KEY, clean);
+  } else {
+    localStorage.removeItem(SERVER_URL_KEY);
+  }
+  api.defaults.baseURL = `${getServerUrl()}/api`;
+}
 
 const api = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: `${getServerUrl()}/api`,
   headers: { 'Content-Type': 'application/json' },
+  timeout: 15000,
 });
 
 // Attach JWT token to every request
@@ -53,6 +82,8 @@ export const medicineAPI = {
 // --- Schedule ---
 export const scheduleAPI = {
   create: (data) => api.post('/schedules', data),
+  createBatch: (data) => api.post('/schedules/batch', data),
+  update: (id, data) => api.put(`/schedules/${id}`, data),
   list: () => api.get('/schedules'),
   listByMedicine: (medicineId) => api.get(`/schedules/medicine/${medicineId}`),
   deactivate: (id) => api.delete(`/schedules/${id}`),

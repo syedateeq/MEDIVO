@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { doseAPI } from '../api';
+import { formatDateTime24 } from '../utils/time';
 
 export default function DosesPage() {
   const { user } = useAuth();
@@ -36,7 +37,7 @@ export default function DosesPage() {
   const handleAction = async (action, doseId) => {
     try {
       if (action === 'confirm') await doseAPI.confirm({ doseId });
-      else if (action === 'snooze') await doseAPI.snooze({ doseId, snoozeDurationMinutes: 10 });
+      else if (action === 'snooze') await doseAPI.snooze({ doseId, snoozeDurationMinutes: 5 });
       else if (action === 'not-taken') await doseAPI.declareNotTaken({ doseId, notes: 'Patient declared not taken' });
       loadDoses();
     } catch (err) {
@@ -87,7 +88,7 @@ export default function DosesPage() {
                   <div className="card-title">{dose.medicineName}</div>
                   {dose.dosage && <p style={{ fontSize: 14, color: '#666' }}>{dose.dosage}</p>}
                   <p style={{ fontSize: 13, color: '#999' }}>
-                    {new Date(dose.scheduledTime).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    {formatDateTime24(dose.scheduledTime)}
                   </p>
                   {dose.snoozeCount > 0 && (
                     <p style={{ fontSize: 12, color: '#e65100' }}>Snoozed {dose.snoozeCount}x</p>

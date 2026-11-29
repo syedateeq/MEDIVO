@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getT } from '../i18n/translations';
+import InstallMedivo from '../components/InstallMedivo';
 
 export default function WelcomePage() {
   const navigate = useNavigate();
@@ -19,6 +20,7 @@ export default function WelcomePage() {
       textAlign: 'center',
     }}>
       <div style={{ maxWidth: 440, width: '100%' }}>
+        <InstallMedivo compact />
         <div style={{ fontSize: 64, marginBottom: 12 }}>💊</div>
         <h1 style={{ fontSize: 36, fontWeight: 800, color: '#1a73e8', letterSpacing: 2, marginBottom: 8 }}>
           {t.appName}

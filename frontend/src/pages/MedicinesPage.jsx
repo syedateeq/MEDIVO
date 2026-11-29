@@ -2,6 +2,39 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { medicineAPI, scheduleAPI } from '../api';
 import { getT } from '../i18n/translations';
+import { formatTime24 } from '../utils/time';
+
+const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+const SUGGESTED_TIMES = ['08:00', '14:00', '20:00', '22:00', '12:00', '06:00'];
+
+function TimePicker24({ value, onChange }) {
+  const [hr, min] = (value || '08:00').split(':');
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}>
+      <select
+        className="form-input"
+        aria-label="Hour"
+        value={hr || '08'}
+        onChange={e => onChange(`${e.target.value}:${min || '00'}`)}
+      >
+        {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map(h => (
+          <option key={h} value={h}>{h}</option>
+        ))}
+      </select>
+      <span style={{ fontWeight: 700, fontSize: 18 }}>:</span>
+      <select
+        className="form-input"
+        aria-label="Minute"
+        value={min || '00'}
+        onChange={e => onChange(`${hr || '08'}:${e.target.value}`)}
+      >
+        {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')).map(m => (
+          <option key={m} value={m}>{m}</option>
+        ))}
+      </select>
+    </div>
+  );
+}
 
 export default function MedicinesPage() {
   const { user, language } = useAuth();
@@ -13,9 +46,19 @@ export default function MedicinesPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [editingMed, setEditingMed] = useState(null);
   const [showSchedule, setShowSchedule] = useState(null);
+  const [editingSchedule, setEditingSchedule] = useState(null);
 
   const [form, setForm] = useState({ patientPhoneNumber: '', name: '', dosage: '', instructions: '' });
-  const [scheduleForm, setScheduleForm] = useState({ scheduleType: 'DAILY', timeOfDay: '08:00', daysOfWeek: '' });
+  const [scheduleForm, setScheduleForm] = useState({
+    scheduleType: 'DAILY',
+    timesOfDay: ['08:00'],
+    selectedDays: [],
+  });
+  const [editScheduleForm, setEditScheduleForm] = useState({
+    scheduleType: 'DAILY',
+    timeOfDay: '08:00',
+    selectedDays: [],
+  });
   const [error, setError] = useState('');
 
   useEffect(() => { loadMedicines(); }, []);
@@ -31,6 +74,9 @@ export default function MedicinesPage() {
       for (const s of schedsRes.data) {
         if (!grouped[s.medicineId]) grouped[s.medicineId] = [];
         grouped[s.medicineId].push(s);
+      }
+      for (const medId of Object.keys(grouped)) {
+        grouped[medId].sort((a, b) => (a.timeOfDay || '').localeCompare(b.timeOfDay || ''));
       }
       setSchedulesByMed(grouped);
     } catch (err) {
@@ -95,19 +141,119 @@ export default function MedicinesPage() {
     }
   };
 
+  const openAddSchedule = (medicineId) => {
+    setError('');
+    setScheduleForm({
+      scheduleType: 'DAILY',
+      timesOfDay: ['08:00'],
+      selectedDays: [],
+    });
+    setShowSchedule(medicineId);
+  };
+
+  const handleAddTimeSlot = () => {
+    const next = SUGGESTED_TIMES.find(t => !scheduleForm.timesOfDay.includes(t)) || '12:00';
+    setScheduleForm({
+      ...scheduleForm,
+      timesOfDay: [...scheduleForm.timesOfDay, next],
+    });
+  };
+
+  const handleRemoveTimeSlot = (index) => {
+    if (scheduleForm.timesOfDay.length <= 1) return;
+    setScheduleForm({
+      ...scheduleForm,
+      timesOfDay: scheduleForm.timesOfDay.filter((_, idx) => idx !== index),
+    });
+  };
+
+  const handleTimeSlotChange = (index, newTime) => {
+    const updated = [...scheduleForm.timesOfDay];
+    updated[index] = newTime;
+    setScheduleForm({ ...scheduleForm, timesOfDay: updated });
+  };
+
+  const toggleDay = (day, isEdit = false) => {
+    if (isEdit) {
+      const exists = editScheduleForm.selectedDays.includes(day);
+      const nextDays = exists
+        ? editScheduleForm.selectedDays.filter(d => d !== day)
+        : WEEKDAYS.filter(d => d === day || editScheduleForm.selectedDays.includes(d));
+      setEditScheduleForm({ ...editScheduleForm, selectedDays: nextDays });
+    } else {
+      const exists = scheduleForm.selectedDays.includes(day);
+      const nextDays = exists
+        ? scheduleForm.selectedDays.filter(d => d !== day)
+        : WEEKDAYS.filter(d => d === day || scheduleForm.selectedDays.includes(d));
+      setScheduleForm({ ...scheduleForm, selectedDays: nextDays });
+    }
+  };
+
   const handleAddSchedule = async (e) => {
     e.preventDefault();
     setError('');
+
+    const uniqueTimes = new Set(scheduleForm.timesOfDay);
+    if (uniqueTimes.size !== scheduleForm.timesOfDay.length) {
+      setError('Duplicate times selected. Please choose distinct times.');
+      return;
+    }
+
+    if (scheduleForm.scheduleType === 'SPECIFIC_DAYS' && scheduleForm.selectedDays.length === 0) {
+      setError('Please select at least one day of the week.');
+      return;
+    }
+
     try {
-      await scheduleAPI.create({
+      await scheduleAPI.createBatch({
         medicineId: showSchedule,
-        ...scheduleForm,
+        scheduleType: scheduleForm.scheduleType,
+        timesOfDay: scheduleForm.timesOfDay,
+        daysOfWeek: scheduleForm.scheduleType === 'SPECIFIC_DAYS'
+          ? scheduleForm.selectedDays.join(',')
+          : null,
       });
       setShowSchedule(null);
-      setScheduleForm({ scheduleType: 'DAILY', timeOfDay: '08:00', daysOfWeek: '' });
+      setScheduleForm({ scheduleType: 'DAILY', timesOfDay: ['08:00'], selectedDays: [] });
       loadMedicines();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to add schedule');
+    }
+  };
+
+  const openEditSchedule = (schedule) => {
+    setError('');
+    setEditScheduleForm({
+      scheduleType: schedule.scheduleType,
+      timeOfDay: formatTime24(schedule.timeOfDay) || '08:00',
+      selectedDays: schedule.daysOfWeek
+        ? schedule.daysOfWeek.split(',').map(d => d.trim().toUpperCase()).filter(Boolean)
+        : [],
+    });
+    setEditingSchedule(schedule);
+  };
+
+  const handleUpdateSchedule = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (editScheduleForm.scheduleType === 'SPECIFIC_DAYS' && editScheduleForm.selectedDays.length === 0) {
+      setError('Please select at least one day of the week.');
+      return;
+    }
+
+    try {
+      await scheduleAPI.update(editingSchedule.id, {
+        scheduleType: editScheduleForm.scheduleType,
+        timeOfDay: editScheduleForm.timeOfDay,
+        daysOfWeek: editScheduleForm.scheduleType === 'SPECIFIC_DAYS'
+          ? editScheduleForm.selectedDays.join(',')
+          : null,
+      });
+      setEditingSchedule(null);
+      loadMedicines();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to update schedule');
     }
   };
 
@@ -157,14 +303,23 @@ export default function MedicinesPage() {
 
               {medSchedules.length > 0 && (
                 <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid #f0f0f0' }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: '#666', marginBottom: 4 }}>Schedules:</div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: '#666', marginBottom: 4 }}>
+                    Schedules ({medSchedules.length}):
+                  </div>
                   <div className="chip-row" style={{ marginBottom: 0 }}>
                     {medSchedules.map(s => (
                       <span key={s.id} className="badge badge-info" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                        ⏰ {s.timeOfDay?.slice(0, 5)} ({s.scheduleType === 'DAILY' ? 'Daily' : s.daysOfWeek})
+                        ⏰ {formatTime24(s.timeOfDay)} ({s.scheduleType === 'DAILY' ? 'Daily' : s.daysOfWeek})
                         <button
+                          type="button"
+                          onClick={() => openEditSchedule(s)}
+                          style={{ background: 'none', border: 'none', color: '#1565c0', cursor: 'pointer', fontSize: 12, padding: 0 }}
+                          title="Edit schedule"
+                        >✏️</button>
+                        <button
+                          type="button"
                           onClick={() => handleDeleteSchedule(s.id)}
-                          style={{ background: 'none', border: 'none', color: '#c62828', cursor: 'pointer', fontWeight: 700 }}
+                          style={{ background: 'none', border: 'none', color: '#c62828', cursor: 'pointer', fontWeight: 700, padding: 0 }}
                           title="Remove schedule"
                         >×</button>
                       </span>
@@ -174,7 +329,7 @@ export default function MedicinesPage() {
               )}
 
               <div className="action-buttons">
-                <button className="btn btn-outline btn-sm" onClick={() => { setError(''); setShowSchedule(med.id); }}>
+                <button className="btn btn-outline btn-sm" onClick={() => openAddSchedule(med.id)}>
                   ⏰ Schedule
                 </button>
                 <button className="btn btn-outline btn-sm" onClick={() => openEdit(med)}>
@@ -257,7 +412,7 @@ export default function MedicinesPage() {
         </div>
       )}
 
-      {/* Add Schedule Modal */}
+      {/* Add Multiple Schedules Modal */}
       {showSchedule && (
         <div className="modal-overlay" onClick={() => setShowSchedule(null)}>
           <div className="modal-content" onClick={e => e.stopPropagation()}>
@@ -273,22 +428,113 @@ export default function MedicinesPage() {
                     onClick={() => setScheduleForm({ ...scheduleForm, scheduleType: 'SPECIFIC_DAYS' })}>Specific Days</span>
                 </div>
               </div>
-              <div className="form-group">
-                <label className="form-label">Time</label>
-                <input className="form-input" type="time" value={scheduleForm.timeOfDay}
-                  onChange={e => setScheduleForm({ ...scheduleForm, timeOfDay: e.target.value })} required />
-              </div>
+
               {scheduleForm.scheduleType === 'SPECIFIC_DAYS' && (
                 <div className="form-group">
-                  <label className="form-label">Days (comma-separated: MON,TUE,WED,...)</label>
-                  <input className="form-input" placeholder="MON,WED,FRI"
-                    value={scheduleForm.daysOfWeek}
-                    onChange={e => setScheduleForm({ ...scheduleForm, daysOfWeek: e.target.value })} required />
+                  <label className="form-label">Select Days</label>
+                  <div className="chip-row">
+                    {WEEKDAYS.map(day => (
+                      <span
+                        key={day}
+                        className={`chip ${scheduleForm.selectedDays.includes(day) ? 'active' : ''}`}
+                        onClick={() => toggleDay(day, false)}
+                      >
+                        {day}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               )}
+
+              <div className="form-group">
+                <label className="form-label">Intake Times (24-hour HH:mm)</label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {scheduleForm.timesOfDay.map((timeVal, idx) => (
+                    <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <TimePicker24
+                        value={timeVal}
+                        onChange={(newVal) => handleTimeSlotChange(idx, newVal)}
+                      />
+                      {scheduleForm.timesOfDay.length > 1 && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{ background: '#ffebee', color: '#c62828', width: 'auto', padding: '8px 12px' }}
+                          onClick={() => handleRemoveTimeSlot(idx)}
+                          title="Remove time"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ marginTop: 10 }}
+                  onClick={handleAddTimeSlot}
+                >
+                  + Add Another Time
+                </button>
+              </div>
+
               <div className="action-buttons">
                 <button className="btn btn-outline" type="button" onClick={() => setShowSchedule(null)}>Cancel</button>
-                <button className="btn btn-primary" type="submit">Save Schedule</button>
+                <button className="btn btn-primary" type="submit">
+                  Save {scheduleForm.timesOfDay.length > 1 ? `${scheduleForm.timesOfDay.length} Schedules` : 'Schedule'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Individual Schedule Modal */}
+      {editingSchedule && (
+        <div className="modal-overlay" onClick={() => setEditingSchedule(null)}>
+          <div className="modal-content" onClick={e => e.stopPropagation()}>
+            <h3 className="modal-title">Edit Schedule ⏰</h3>
+            {error && <div className="error-msg">{error}</div>}
+            <form onSubmit={handleUpdateSchedule}>
+              <div className="form-group">
+                <label className="form-label">Schedule Type</label>
+                <div className="chip-row">
+                  <span className={`chip ${editScheduleForm.scheduleType === 'DAILY' ? 'active' : ''}`}
+                    onClick={() => setEditScheduleForm({ ...editScheduleForm, scheduleType: 'DAILY' })}>Daily</span>
+                  <span className={`chip ${editScheduleForm.scheduleType === 'SPECIFIC_DAYS' ? 'active' : ''}`}
+                    onClick={() => setEditScheduleForm({ ...editScheduleForm, scheduleType: 'SPECIFIC_DAYS' })}>Specific Days</span>
+                </div>
+              </div>
+
+              {editScheduleForm.scheduleType === 'SPECIFIC_DAYS' && (
+                <div className="form-group">
+                  <label className="form-label">Select Days</label>
+                  <div className="chip-row">
+                    {WEEKDAYS.map(day => (
+                      <span
+                        key={day}
+                        className={`chip ${editScheduleForm.selectedDays.includes(day) ? 'active' : ''}`}
+                        onClick={() => toggleDay(day, true)}
+                      >
+                        {day}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="form-group">
+                <label className="form-label">Time (24-hour HH:mm)</label>
+                <TimePicker24
+                  value={editScheduleForm.timeOfDay}
+                  onChange={(newVal) => setEditScheduleForm({ ...editScheduleForm, timeOfDay: newVal })}
+                />
+              </div>
+
+              <div className="action-buttons">
+                <button className="btn btn-outline" type="button" onClick={() => setEditingSchedule(null)}>Cancel</button>
+                <button className="btn btn-primary" type="submit">Save Changes</button>
               </div>
             </form>
           </div>

@@ -286,3 +286,36 @@ body {
   font-weight: 700;
   margin-bottom: 16px;
 }
+
+/* ── Mobile / Capacitor Android tweaks ──────────────────────────────── */
+
+/* Safe area for Android status bar & navigation */
+.app-layout {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Touch-friendly tap targets */
+@media (pointer: coarse) {
+  .btn { min-height: 44px; }
+  .chip { min-height: 36px; padding: 8px 16px; }
+  .form-input, .form-select { min-height: 44px; }
+  .nav-item { min-height: 48px; }
+}
+
+/* Small phones (< 380px) */
+@media (max-width: 379px) {
+  .page-title { font-size: 20px; }
+  .stat-row { gap: 6px; }
+  .stat-card { padding: 10px; }
+  .stat-number { font-size: 22px; }
+  .action-buttons { flex-direction: column; }
+  .action-buttons .btn { flex: none; width: 100%; }
+}
+
+/* Prevent text selection on tap for mobile UI elements */
+.btn, .chip, .nav-item {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}

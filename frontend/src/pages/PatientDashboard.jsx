@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { doseAPI, stockAPI } from '../api';
 import { getT } from '../i18n/translations';
 import { speakReminder, listenForVoiceCommand, isSpeechRecognitionSupported } from '../utils/voice';
+import { formatTime24 } from '../utils/time';
 
 export default function PatientDashboard() {
   const { user, language } = useAuth();
@@ -49,7 +50,7 @@ export default function PatientDashboard() {
 
   const handleSnooze = async (doseId) => {
     try {
-      await doseAPI.snooze({ doseId, snoozeDurationMinutes: 10 });
+      await doseAPI.snooze({ doseId, snoozeDurationMinutes: 5 });
       loadData();
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to snooze');
@@ -137,7 +138,7 @@ export default function PatientDashboard() {
                   <div className="card-title" style={{ fontSize: 19 }}>{dose.medicineName}</div>
                   <p style={{ fontSize: 15, color: '#666' }}>{dose.dosage}</p>
                   <p style={{ fontSize: 14, color: '#999' }}>
-                    {new Date(dose.scheduledTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {formatTime24(dose.scheduledTime)}
                     {dose.status === 'SNOOZED' && <span className="badge badge-pending" style={{ marginLeft: 8 }}>Snoozed</span>}
                   </p>
                 </div>

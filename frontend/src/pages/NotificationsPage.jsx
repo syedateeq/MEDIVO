@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { notificationAPI } from '../api';
+import { formatDateTime24 } from '../utils/time';
 
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState([]);
@@ -80,7 +81,7 @@ export default function NotificationsPage() {
                 <div className="card-title">{getIcon(n.notificationType)} {n.title}</div>
                 <p style={{ fontSize: 14, color: '#444' }}>{n.message}</p>
                 <p style={{ fontSize: 12, color: '#999', marginTop: 4 }}>
-                  {new Date(n.createdAt).toLocaleString()}
+                  {formatDateTime24(n.createdAt)}
                 </p>
               </div>
               {!n.isRead && (
