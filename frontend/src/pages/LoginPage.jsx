@@ -95,7 +95,7 @@ export default function LoginPage() {
                     className="form-input"
                     value={serverInput}
                     onChange={(e) => setServerInput(e.target.value)}
-                    placeholder="http://192.168.x.x:8080"
+                    placeholder="https://medivo-kgvp.onrender.com"
                     style={{ fontSize: 13, padding: '8px 10px' }}
                   />
                   <button

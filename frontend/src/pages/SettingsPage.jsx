@@ -339,7 +339,7 @@ export default function SettingsPage() {
               className="form-input"
               value={serverUrlInput}
               onChange={(e) => setServerUrlInput(e.target.value)}
-              placeholder="http://192.168.29.203:8080"
+              placeholder="https://medivo-kgvp.onrender.com"
             />
           </div>
           {serverMsg && <p style={{ fontSize: 13, color: '#2e7d32', marginBottom: 8 }}>{serverMsg}</p>}
