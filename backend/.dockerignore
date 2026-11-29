@@ -1,0 +1,24 @@
+# Build artifacts
+target/
+build/
+
+# IDE & OS files
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.DS_Store
+Thumbs.db
+
+# Environment & secret files
+.env
+.env.*
+!.env.example
+*.txt
+*.log
+
+# Git & docs
+.git/
+.gitignore
+HELP.md
