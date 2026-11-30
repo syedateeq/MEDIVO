@@ -1,13 +1,16 @@
 /**
  * Capacitor Native Notifications for MEDIVO
  *
- * Uses @capacitor/local-notifications for immediate and scheduled background
- * reminders on Android (using Android AlarmManager so reminders still fire
- * when the app is in the background or closed).
+ * Uses @capacitor/local-notifications for immediate notifications and
+ * scheduled background reminders on Android.
  * Falls back to browser Notification API when running in a web browser.
  */
 
 let LocalNotifications = null;
+let channelReadyPromise = null;
+let actionsRegistered = false;
+
+const CHANNEL_ID = 'medivo-reminders';
 
 async function getPlugin() {
   if (LocalNotifications) return LocalNotifications;
@@ -25,6 +28,50 @@ export function isNativePlatform() {
 }
 
 /**
+ * Ensure the high-importance Android notification channel and action types exist
+ * before any notification is scheduled.
+ */
+async function ensureChannelAndActions() {
+  if (!isNativePlatform()) return null;
+  const plugin = await getPlugin();
+  if (!plugin) return null;
+
+  if (!channelReadyPromise) {
+    channelReadyPromise = (async () => {
+      try {
+        await plugin.createChannel({
+          id: CHANNEL_ID,
+          name: 'Medicine Reminders',
+          description: 'Reminders to take your medicines',
+          importance: 4, // IMPORTANCE_HIGH for heads-up notifications
+          visibility: 1, // VISIBILITY_PUBLIC
+          vibration: true,
+        });
+      } catch (err) {
+        console.warn('Failed to create notification channel:', err);
+      }
+
+      try {
+        await plugin.registerActionTypes({
+          types: [{
+            id: 'DOSE_ACTIONS',
+            actions: [
+              { id: 'taken', title: '✅ Taken', foreground: true },
+              { id: 'snooze', title: '⏰ Snooze', foreground: true },
+            ],
+          }],
+        });
+      } catch {
+        // ignore if unsupported
+      }
+    })();
+  }
+
+  await channelReadyPromise;
+  return plugin;
+}
+
+/**
  * Request notification permissions on Android 13+ (POST_NOTIFICATIONS).
  * Returns 'granted' | 'denied' | 'unsupported'.
  */
@@ -38,7 +85,8 @@ export async function requestNativeNotificationPermission() {
     if (perm.display === 'granted') return 'granted';
     perm = await plugin.requestPermissions();
     return perm.display === 'granted' ? 'granted' : 'denied';
-  } catch {
+  } catch (err) {
+    console.warn('Permission request failed:', err);
     return 'denied';
   }
 }
@@ -56,23 +104,31 @@ export async function getNativeNotificationPermission() {
 }
 
 /**
- * Show an immediate native notification on Android.
+ * Show an immediate native notification in the Android notification panel.
+ * Passes `isExactNotification: false` and omits `schedule` so Android posts it
+ * immediately via NotificationManager without blocking on SCHEDULE_EXACT_ALARM.
  */
 export async function showNativeNotification({ id, title, body, doseId, notificationId }) {
   if (!isNativePlatform()) return false;
-  const plugin = await getPlugin();
+  const plugin = await ensureChannelAndActions();
   if (!plugin) return false;
 
   try {
+    const perm = await plugin.checkPermissions();
+    if (perm.display !== 'granted') {
+      const req = await plugin.requestPermissions();
+      if (req.display !== 'granted') return false;
+    }
+
     const safeId = Math.abs(Number(id) || Math.floor(Math.random() * 90000)) % 2147483647;
     await plugin.schedule({
       notifications: [{
         id: safeId,
         title: title || 'MEDIVO',
         body: body || '',
-        schedule: { at: new Date(Date.now() + 200), allowWhileIdle: true },
-        sound: 'default',
-        channelId: 'medivo-reminders',
+        channelId: CHANNEL_ID,
+        foreground: true,
+        isExactNotification: false,
         extra: {
           doseId: doseId ? String(doseId) : null,
           notificationId: notificationId ? String(notificationId) : null,
@@ -119,7 +175,7 @@ const LOCALIZED_REMINDER_BODY = {
  */
 export async function syncNativeScheduledReminders(schedules = [], language = 'en') {
   if (!isNativePlatform()) return;
-  const plugin = await getPlugin();
+  const plugin = await ensureChannelAndActions();
   if (!plugin) return;
 
   try {
@@ -161,8 +217,10 @@ export async function syncNativeScheduledReminders(schedules = [], language = 'e
                 repeats: true,
                 allowWhileIdle: true,
               },
-              sound: 'default',
-              channelId: 'medivo-reminders',
+              channelId: CHANNEL_ID,
+              foreground: true,
+              isExactNotification: true,
+              isExactMandatory: false,
               extra: { scheduleId: String(s.id), medicineId: String(s.medicineId) },
             });
           }
@@ -177,8 +235,10 @@ export async function syncNativeScheduledReminders(schedules = [], language = 'e
             repeats: true,
             allowWhileIdle: true,
           },
-          sound: 'default',
-          channelId: 'medivo-reminders',
+          channelId: CHANNEL_ID,
+          foreground: true,
+          isExactNotification: true,
+          isExactMandatory: false,
           extra: { scheduleId: String(s.id), medicineId: String(s.medicineId) },
         });
       }
@@ -198,36 +258,9 @@ export async function syncNativeScheduledReminders(schedules = [], language = 'e
  */
 export async function registerNativeNotificationActions(onAction) {
   if (!isNativePlatform()) return;
-  const plugin = await getPlugin();
-  if (!plugin) return;
-
-  try {
-    await plugin.createChannel({
-      id: 'medivo-reminders',
-      name: 'Medicine Reminders',
-      description: 'Reminders to take your medicines',
-      importance: 5,
-      visibility: 1,
-      sound: 'default',
-      vibration: true,
-    });
-  } catch {
-    // ignore
-  }
-
-  try {
-    await plugin.registerActionTypes({
-      types: [{
-        id: 'DOSE_ACTIONS',
-        actions: [
-          { id: 'taken', title: '✅ Taken', foreground: true },
-          { id: 'snooze', title: '⏰ Snooze', foreground: true },
-        ],
-      }],
-    });
-  } catch {
-    // ignore
-  }
+  const plugin = await ensureChannelAndActions();
+  if (!plugin || actionsRegistered) return;
+  actionsRegistered = true;
 
   plugin.addListener('localNotificationActionPerformed', (notification) => {
     const actionId = notification.actionId;

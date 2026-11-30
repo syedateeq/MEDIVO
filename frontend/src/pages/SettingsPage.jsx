@@ -240,6 +240,9 @@ export default function SettingsPage() {
                       ? await requestNativeNotificationPermission()
                       : await requestNotificationPermission();
                     setNotifPermission(perm);
+                    if (isNativePlatform() && perm === 'granted') {
+                      window.dispatchEvent(new CustomEvent('medivo-native-notif-granted'));
+                    }
                   }}
                 >
                   🔔 Enable Notifications

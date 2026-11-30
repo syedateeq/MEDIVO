@@ -125,17 +125,17 @@ export default function Layout({ children }) {
 
     // Register native notification actions, scheduled alarms, and Android back button
     let backHandler = null;
-    if (isNativePlatform()) {
-      requestNativeNotificationPermission().then((perm) => {
-        if (perm === 'granted' && isPatient) {
-          scheduleAPI.list()
-            .then((res) => syncNativeScheduledReminders(res.data || [], language))
-            .catch(() => {});
-        }
-      });
-      registerNativeNotificationActions((action, doseId, notifId) => {
+    const initNative = async () => {
+      if (!isNativePlatform()) return;
+      await registerNativeNotificationActions((action, doseId, notifId) => {
         handleDoseAction(action, doseId, notifId);
       });
+      const perm = await requestNativeNotificationPermission();
+      if (perm === 'granted' && isPatient) {
+        scheduleAPI.list()
+          .then((res) => syncNativeScheduledReminders(res.data || [], language))
+          .catch(() => {});
+      }
 
       import('@capacitor/status-bar').then(({ StatusBar, Style }) => {
         StatusBar.setBackgroundColor({ color: '#1a73e8' }).catch(() => {});
@@ -151,7 +151,20 @@ export default function Layout({ children }) {
           }
         }).then((h) => { backHandler = h; });
       }).catch(() => {});
-    }
+    };
+
+    const onNativePermGranted = () => {
+      if (isNativePlatform() && isPatient) {
+        scheduleAPI.list()
+          .then((res) => syncNativeScheduledReminders(res.data || [], language))
+          .catch(() => {});
+      }
+    };
+    window.addEventListener('medivo-native-notif-granted', onNativePermGranted);
+
+    initNative().then(() => {
+      pollNotifications();
+    });
 
     if (isPatient) {
       reminderAPI.getPreferences()
@@ -207,13 +220,13 @@ export default function Layout({ children }) {
     window.addEventListener('offline', goOffline);
     window.addEventListener('focus', onFocus);
 
-    pollNotifications();
     const interval = setInterval(pollNotifications, 15000);
 
     return () => {
       clearInterval(interval);
       stopHandsFreeListen();
       backHandler?.remove?.();
+      window.removeEventListener('medivo-native-notif-granted', onNativePermGranted);
       window.removeEventListener('medivo-prefs-updated', onPrefsUpdated);
       navigator.serviceWorker?.removeEventListener('message', onSwMessage);
       window.removeEventListener('online', goOnline);
