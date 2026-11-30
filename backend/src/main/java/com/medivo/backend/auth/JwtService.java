@@ -19,8 +19,12 @@ public class JwtService {
     private final long expirationMs;
 
     public JwtService(
-            @Value("${medivo.jwt.secret}") String secret,
-            @Value("${medivo.jwt.expiration-ms}") long expirationMs) {
+            @Value("${medivo.jwt.secret:}") String secret,
+            @Value("${medivo.jwt.expiration-ms:86400000}") long expirationMs) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(
+                    "MEDIVO_JWT_SECRET (or medivo.jwt.secret) must be configured with at least 32 characters.");
+        }
         this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMs = expirationMs;
     }
